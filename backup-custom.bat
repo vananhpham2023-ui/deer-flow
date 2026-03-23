@@ -35,6 +35,10 @@ goto collect_args
 
 :after_args
 if not defined COMMIT_MESSAGE (
+  set /p "COMMIT_MESSAGE=Enter a commit message for this backup (press Enter to use the default commit message): "
+)
+
+if not defined COMMIT_MESSAGE (
   for /f "delims=" %%i in ('powershell -NoLogo -NoProfile -Command "Get-Date -Format 'yyyy-MM-dd HH:mm:ss'"') do set "STAMP=%%i"
   set "COMMIT_MESSAGE=chore(custom): backup !STAMP!"
 )
