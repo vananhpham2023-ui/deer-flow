@@ -170,7 +170,7 @@ make down   # 停止并移除容器
 
 **Windows 一键启动**
 
-如果你在 Windows 上走本地启动路径，可以直接使用 `start-windows.bat` 作为一键入口。它会先把当前 `custom` 分支备份到 `myorigin/custom`，再获取最新的官方 `origin/main`，并把 `origin/main` 合并进 `custom`，最后以本地模式启动 DeerFlow，不需要 Docker。启动成功后会自动打开 `http://localhost:3000`。前端开发服务器现在会代理本地 backend/LangGraph，因此这条 Windows 本地路径不再需要 nginx。
+如果你在 Windows 上走本地启动路径，可以直接使用 `start-windows.bat` 作为一键入口。它会先把当前 `custom` 分支备份到 `myorigin/custom`，再获取最新的官方 `origin/main`，并把 `origin/main` 合并进 `custom`，最后以本地模式启动 DeerFlow，不需要 Docker。启动成功后会自动打开 `http://localhost:2026`。前端开发服务器现在会代理本地 backend/LangGraph，因此这条 Windows 本地路径不再需要 nginx。
 这是一条可替代下方手动本地开发流程的快捷路径。
 
 - 前置依赖：Node.js 22+、`pnpm`、Python 3.12+、`uv`；`git` 可选，但自动更新检查需要它

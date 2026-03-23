@@ -226,7 +226,7 @@ Prerequisite: complete the "Configuration" steps above first (`make config` and 
 
 **Windows one-click startup**
 
-For the Windows local path, use `start-windows.bat` as the one-click entrypoint. It first backs up your current `custom` branch to `myorigin/custom`, then fetches the latest official `origin/main`, merges `origin/main` into `custom`, and finally starts DeerFlow in local mode without Docker. When startup succeeds, it opens `http://localhost:3000` and uses the frontend dev proxy for the local backend/LangGraph, so nginx is not required on this path.
+For the Windows local path, use `start-windows.bat` as the one-click entrypoint. It first backs up your current `custom` branch to `myorigin/custom`, then fetches the latest official `origin/main`, merges `origin/main` into `custom`, and finally starts DeerFlow in local mode without Docker. When startup succeeds, it opens `http://localhost:2026` and uses the frontend dev proxy for the local backend/LangGraph, so nginx is not required on this path.
 Use this as an alternative to the manual local-development steps below.
 
 - Prerequisites: Node.js 22+, `pnpm`, Python 3.12+, `uv`; `git` is optional, but required for auto-update checks

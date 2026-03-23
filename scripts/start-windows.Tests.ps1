@@ -768,9 +768,9 @@ Describe 'scripts/start-windows.ps1' {
       $script:ServiceWindowCalls[1].Title | Should Be 'DeerFlow Gateway'
       $script:ServiceWindowCalls[1].Command | Should Be '$env:PYTHONPATH=''.''; uv run uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --reload'
       $script:ServiceWindowCalls[2].Title | Should Be 'DeerFlow Frontend'
-      $script:ServiceWindowCalls[2].Command | Should Be 'pnpm run dev'
+      $script:ServiceWindowCalls[2].Command | Should Be 'pnpm run dev -- --port 2026'
       $script:StartProcessCalls.Count | Should Be 1
-      $script:StartProcessCalls[0].FilePath | Should Be 'http://localhost:3000'
+      $script:StartProcessCalls[0].FilePath | Should Be 'http://localhost:2026'
     }
   }
 }

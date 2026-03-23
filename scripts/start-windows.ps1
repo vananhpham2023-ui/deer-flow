@@ -511,7 +511,7 @@ function Invoke-DeerFlowWindowsStart {
     }
 
     Write-Info 'Checking ports are free (no auto-kill)...'
-    $ports = @(2024, 8001, 3000)
+    $ports = @(2024, 8001, 2026)
     $busy = @()
     foreach ($p in $ports) {
       if (-not (Test-PortFree -Port $p)) {
@@ -536,7 +536,7 @@ function Invoke-DeerFlowWindowsStart {
 
     Start-ServiceWindow -Title 'DeerFlow LangGraph' -WorkingDir $backendDir -Command 'uv run langgraph dev --no-browser --allow-blocking --host 0.0.0.0 --port 2024'
     Start-ServiceWindow -Title 'DeerFlow Gateway' -WorkingDir $backendDir -Command '$env:PYTHONPATH=''.''; uv run uvicorn app.gateway.app:app --host 0.0.0.0 --port 8001 --reload'
-    Start-ServiceWindow -Title 'DeerFlow Frontend' -WorkingDir $frontendDir -Command 'pnpm run dev'
+    Start-ServiceWindow -Title 'DeerFlow Frontend' -WorkingDir $frontendDir -Command 'pnpm run dev -- --port 2026'
 
     Write-Info 'Waiting for readiness...'
     if (-not (Wait-PortTcp -Port 2024 -TimeoutSec 180)) {
@@ -547,13 +547,13 @@ function Invoke-DeerFlowWindowsStart {
       Write-Err 'Gateway health check did not return 200 in time: http://localhost:8001/health'
       throw (New-StartupAbortException 'Startup aborted because the Gateway health check did not become ready in time.')
     }
-    if (-not (Wait-PortTcp -Port 3000 -TimeoutSec 300)) {
-      Write-Err 'Frontend port 3000 did not become ready in time.'
+    if (-not (Wait-PortTcp -Port 2026 -TimeoutSec 300)) {
+      Write-Err 'Frontend port 2026 did not become ready in time.'
       throw (New-StartupAbortException 'Startup aborted because the Frontend did not become ready in time.')
     }
 
-    Write-Info 'Opening browser: http://localhost:3000'
-    Start-Process 'http://localhost:3000' | Out-Null
+    Write-Info 'Opening browser: http://localhost:2026'
+    Start-Process 'http://localhost:2026' | Out-Null
     Write-Info 'Done.'
   } finally {
     Pop-Location

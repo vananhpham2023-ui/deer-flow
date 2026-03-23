@@ -26,4 +26,10 @@ assert.doesNotMatch(backupBat, /git switch main/i, "backup-custom.bat should not
 assert.doesNotMatch(backupBat, /git merge main/i, "backup-custom.bat should not merge official main");
 assert.match(backupBat, /set\s*\/p\s+"COMMIT_MESSAGE=Enter a commit message for this backup/i, "backup-custom.bat should prompt for a commit message when none is provided");
 
+const startPs1 = fs.readFileSync(path.join(repoRoot, "scripts", "start-windows.ps1"), "utf8");
+assert.match(startPs1, /\$ports = @\(2024, 8001, 2026\)/, "start-windows.ps1 should preflight 2026 instead of 3000");
+assert.match(startPs1, /pnpm run dev -- --port 2026/i, "start-windows.ps1 should start Next dev on port 2026");
+assert.match(startPs1, /Wait-PortTcp -Port 2026/i, "start-windows.ps1 should wait for frontend port 2026");
+assert.match(startPs1, /Opening browser: http:\/\/localhost:2026/i, "start-windows.ps1 should open the browser on 2026");
+
 console.log("OK");
