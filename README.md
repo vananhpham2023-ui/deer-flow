@@ -183,7 +183,7 @@ Prerequisite: complete the "Configuration" steps above first (`make config` and 
 
 **Windows one-click startup**
 
-For the Windows local path, use `start-windows.bat` as the one-click entrypoint. It starts DeerFlow in local mode without Docker, opens `http://localhost:3000`, and uses the frontend dev proxy for the local backend/LangGraph, so nginx is not required on this path.
+For the Windows local path, use `start-windows.bat` as the one-click entrypoint. It first backs up your current `custom` branch to `myorigin/custom`, then fast-forwards official `main`, merges `main` back into `custom`, and finally starts DeerFlow in local mode without Docker. When startup succeeds, it opens `http://localhost:3000` and uses the frontend dev proxy for the local backend/LangGraph, so nginx is not required on this path.
 Use this as an alternative to the manual local-development steps below.
 
 - Prerequisites: Node.js 22+, `pnpm`, Python 3.12+, `uv`; `git` is optional, but required for auto-update checks
@@ -197,7 +197,8 @@ Use this as an alternative to the manual local-development steps below.
   pnpm install
   ```
 
-- Auto-update checks only proceed automatically on the official `main` branch when it tracks `origin/main`; known non-official repos or other branch tracking setups are skipped, and startup stops if git metadata cannot be determined reliably
+- `start-windows.bat` must be run from the `custom` branch; if merging official `main` into `custom` hits a conflict, startup stops and asks you to resolve it manually before retrying
+- Inside `scripts/start-windows.ps1`, official auto-update checks only proceed automatically on the official `main` branch when it tracks `origin/main`; known non-official repos or other branch tracking setups are skipped, and startup stops if git metadata cannot be determined reliably
 - The script does not kill existing processes; if required ports are already in use, it stops and asks you to free them first
 - For verification or troubleshooting, Windows-specific PowerShell checks live in `scripts/start-windows.Tests.ps1` and can be run with:
 

@@ -435,6 +435,20 @@ Describe 'scripts/start-windows.ps1' {
       ($script:GitCalls -contains 'pull --ff-only origin main') | Should Be $false
     }
 
+    It 'Invoke-ConservativeAutoUpdate skips internal official sync on custom tracking myorigin/custom' {
+      Set-HostCapture
+      Set-GitScenario -OriginUrl 'https://github.com/vananhpham2023-ui/socialmedia-deer-flow.git' -Branch 'custom' -Upstream 'myorigin/custom'
+      $repoRoot = Join-Path $TestDrive 'repo-custom-branch'
+      New-Item -ItemType Directory -Path $repoRoot | Out-Null
+      Set-Content -LiteralPath (Join-Path $repoRoot '.git') -Value 'gitdir: fake' -Encoding ASCII
+
+      Invoke-ConservativeAutoUpdate -RepoRoot $repoRoot
+
+      ($script:HostMessages -join "`n") | Should Match 'Repo origin is not an official DeerFlow URL; skipping auto-update'
+      ($script:GitCalls -contains 'fetch origin main') | Should Be $false
+      ($script:GitCalls -contains 'pull --ff-only origin main') | Should Be $false
+    }
+
     It 'Invoke-ConservativeAutoUpdate warns and skips for ahead or diverged branch without pull' {
       Set-HostCapture
       Set-GitScenario -Counts '2 1'
