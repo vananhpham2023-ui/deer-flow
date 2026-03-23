@@ -170,7 +170,7 @@ make down   # 停止并移除容器
 
 **Windows 一键启动**
 
-如果你在 Windows 上走本地启动路径，可以直接使用 `start-windows.bat` 作为一键入口。它会先把当前 `custom` 分支备份到 `myorigin/custom`，再 fast-forward 官方 `main`、把 `main` 合并回 `custom`，最后以本地模式启动 DeerFlow，不需要 Docker。启动成功后会自动打开 `http://localhost:3000`。前端开发服务器现在会代理本地 backend/LangGraph，因此这条 Windows 本地路径不再需要 nginx。
+如果你在 Windows 上走本地启动路径，可以直接使用 `start-windows.bat` 作为一键入口。它会先把当前 `custom` 分支备份到 `myorigin/custom`，再获取最新的官方 `origin/main`，并把 `origin/main` 合并进 `custom`，最后以本地模式启动 DeerFlow，不需要 Docker。启动成功后会自动打开 `http://localhost:3000`。前端开发服务器现在会代理本地 backend/LangGraph，因此这条 Windows 本地路径不再需要 nginx。
 这是一条可替代下方手动本地开发流程的快捷路径。
 
 - 前置依赖：Node.js 22+、`pnpm`、Python 3.12+、`uv`；`git` 可选，但自动更新检查需要它
@@ -184,7 +184,7 @@ make down   # 停止并移除容器
   pnpm install
   ```
 
-- `start-windows.bat` 需要在 `custom` 分支运行；如果把官方 `main` 合并回 `custom` 时发生冲突，启动会停止，并提示你先手工解决冲突再重试
+- `start-windows.bat` 需要在 `custom` 分支运行；如果把获取到的 `origin/main` 合并进 `custom` 时发生冲突，启动会停止，并提示你先手工解决冲突再重试
 - 在 `scripts/start-windows.ps1` 内部，自动更新检查只会在官方仓库的 `main` 分支且其跟踪 `origin/main` 时自动继续；已知的非官方仓库或其他分支跟踪关系会跳过；如果无法可靠判断 git 元数据，启动会停止并提示你检查当前 git 状态
 - 脚本不会主动结束已有进程；如果所需端口已被占用，它会直接停止，并提示你先释放端口
 - 如需验证或排查，Windows 专用的 PowerShell 检查位于 `scripts/start-windows.Tests.ps1`，可通过以下命令运行：

@@ -9,13 +9,14 @@ const backupBat = fs.readFileSync(path.join(repoRoot, "backup-custom.bat"), "utf
 
 assert.match(startBat, /set\s+"EXPECTED_BRANCH=custom"/i, "start-windows.bat should require custom branch");
 assert.match(startBat, /backup-custom\.bat/i, "start-windows.bat should call backup-custom.bat before startup");
-assert.match(startBat, /git switch main/i, "start-windows.bat should switch to main before pulling upstream");
-assert.match(startBat, /git pull --ff-only origin main/i, "start-windows.bat should fast-forward pull official main");
-assert.match(startBat, /git switch custom/i, "start-windows.bat should switch back to custom after updating main");
-assert.match(startBat, /git merge main/i, "start-windows.bat should merge main into custom");
+assert.match(startBat, /git fetch origin main/i, "start-windows.bat should fetch official main while staying on custom");
+assert.match(startBat, /git merge origin\/main/i, "start-windows.bat should merge origin/main into custom");
+assert.doesNotMatch(startBat, /git switch main/i, "start-windows.bat should not switch the working tree to main");
+assert.doesNotMatch(startBat, /git switch custom/i, "start-windows.bat should not need to switch back to custom");
 assert.match(startBat, /scripts\\start-windows\.ps1/i, "start-windows.bat should still invoke the PowerShell startup script");
 assert.match(startBat, /merge.*conflict|conflict.*merge/i, "start-windows.bat should mention merge conflict handling");
 assert.match(startBat, /Press Enter to close this window/i, "start-windows.bat should pause on failure");
+assert.match(startBat, /git fetch origin main[\s\S]*git merge origin\/main[\s\S]*scripts\\start-windows\.ps1/i, "start-windows.bat should merge fetched official main and still launch when already up to date");
 
 assert.match(backupBat, /set\s+"EXPECTED_BRANCH=custom"/i, "backup-custom.bat should stay scoped to custom branch");
 assert.doesNotMatch(backupBat, /git switch main/i, "backup-custom.bat should not switch branches");

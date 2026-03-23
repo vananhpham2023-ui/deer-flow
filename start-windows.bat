@@ -26,28 +26,15 @@ if errorlevel 1 (
 )
 
 echo [INFO] Syncing official upstream main...
-git switch main
+git fetch origin main
 if errorlevel 1 (
-  echo [ERR ] Failed to switch to main.
+  echo [ERR ] Failed to fetch origin/main.
   goto :fail
 )
 
-git pull --ff-only origin main
+git merge origin/main
 if errorlevel 1 (
-  echo [ERR ] Failed to fast-forward pull origin/main.
-  git switch custom >nul 2>nul
-  goto :fail
-)
-
-git switch custom
-if errorlevel 1 (
-  echo [ERR ] Failed to switch back to custom.
-  goto :fail
-)
-
-git merge main
-if errorlevel 1 (
-  echo [ERR ] Automatic merge from main into custom hit a conflict. Startup stopped.
+  echo [ERR ] Automatic merge from origin/main into custom hit a conflict. Startup stopped.
   echo [INFO] Resolve the merge conflict manually, then run start-windows.bat again.
   echo [INFO] Suggested next steps:
   echo [INFO]   1) git status
