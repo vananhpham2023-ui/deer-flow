@@ -15,7 +15,8 @@ assert.doesNotMatch(startBat, /git switch main/i, "start-windows.bat should not 
 assert.doesNotMatch(startBat, /git switch custom/i, "start-windows.bat should not need to switch back to custom");
 assert.match(startBat, /scripts\\start-windows\.ps1/i, "start-windows.bat should still invoke the PowerShell startup script");
 assert.match(startBat, /merge.*conflict|conflict.*merge/i, "start-windows.bat should mention merge conflict handling");
-assert.match(startBat, /Press Enter to close this window/i, "start-windows.bat should pause on failure");
+assert.match(startBat, /pause/i, "start-windows.bat should use a durable pause on failure");
+assert.doesNotMatch(startBat, /set\s*\/p\s+_DEERFLOW_PAUSE/i, "start-windows.bat should not rely on set /p for failure pause");
 assert.match(startBat, /git fetch origin main[\s\S]*git merge origin\/main[\s\S]*scripts\\start-windows\.ps1/i, "start-windows.bat should merge fetched official main and still launch when already up to date");
 
 assert.match(backupBat, /set\s+"EXPECTED_BRANCH=custom"/i, "backup-custom.bat should stay scoped to custom branch");

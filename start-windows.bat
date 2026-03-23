@@ -57,7 +57,7 @@ exit /b 0
 
 :fail
 echo.
-set /p _DEERFLOW_PAUSE=Press Enter to close this window...
+pause
 popd
 endlocal
 exit /b 1
