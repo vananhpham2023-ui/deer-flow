@@ -23,8 +23,8 @@ function Set-HostCapture {
   }
 }
 
-function Remove-TestOverrides {
-  foreach ($name in @(
+    function Remove-TestOverrides {
+      foreach ($name in @(
     'Write-Host',
     'git',
     'Invoke-WebRequest',
@@ -34,10 +34,11 @@ function Remove-TestOverrides {
     'Ensure-FileFromExample',
     'Test-CommandExists',
     'Test-BackendDepsPresent',
-    'Test-FrontendDepsPresent',
-    'Test-PortFree',
-    'Wait-PortTcp',
-    'Wait-HttpOk',
+        'Test-FrontendDepsPresent',
+        'Get-PortOccupantInfo',
+        'Test-PortFree',
+        'Wait-PortTcp',
+        'Wait-HttpOk',
     'Start-ServiceWindow'
   )) {
     if (Test-Path -LiteralPath ("function:" + $name)) {
@@ -578,6 +579,17 @@ Describe 'scripts/start-windows.ps1' {
       function Test-CommandExists { param([string]$Name) $true }
       function Test-BackendDepsPresent { param([string]$RepoRoot) $true }
       function Test-FrontendDepsPresent { param([string]$RepoRoot) $true }
+      function Get-PortOccupantInfo {
+        param([int]$Port)
+        if ($Port -eq 8001) {
+          return [pscustomobject]@{
+            Port = 8001
+            ProcessId = 4242
+            ProcessName = 'node'
+          }
+        }
+        return $null
+      }
       function Test-PortFree {
         param([int]$Port)
         return $Port -ne 8001
@@ -587,6 +599,7 @@ Describe 'scripts/start-windows.ps1' {
 
       ($script:HostMessages -join "`n") | Should Match 'Port\(s\) already in use: 8001'
       ($script:HostMessages -join "`n") | Should Match 'Stop the conflicting service\(s\) and try again\.'
+      ($script:HostMessages -join "`n") | Should Match 'Port 8001 is owned by PID 4242 \(node\)'
     }
 
     It 'Invoke-DeerFlowWindowsStart throws when LangGraph readiness times out' {

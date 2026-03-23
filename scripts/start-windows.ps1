@@ -122,6 +122,26 @@ function Test-PortFree {
   }
 }
 
+function Get-PortOccupantInfo {
+  param([Parameter(Mandatory = $true)][int]$Port)
+
+  try {
+    $connection = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction Stop | Select-Object -First 1
+    if (-not $connection) {
+      return $null
+    }
+
+    $process = Get-Process -Id $connection.OwningProcess -ErrorAction SilentlyContinue
+    return [pscustomobject]@{
+      Port = $Port
+      ProcessId = $connection.OwningProcess
+      ProcessName = $(if ($process) { $process.ProcessName } else { 'unknown' })
+    }
+  } catch {
+    return $null
+  }
+}
+
 function Wait-PortTcp {
   param(
     [Parameter(Mandatory = $true)][int]$Port,
@@ -500,6 +520,12 @@ function Invoke-DeerFlowWindowsStart {
     }
     if ($busy.Count -gt 0) {
       Write-Err "Port(s) already in use: $($busy -join ', ')"
+      foreach ($busyPort in $busy) {
+        $occupant = Get-PortOccupantInfo -Port $busyPort
+        if ($occupant) {
+          Write-Err "Port $($occupant.Port) is owned by PID $($occupant.ProcessId) ($($occupant.ProcessName))"
+        }
+      }
       Write-Err 'Stop the conflicting service(s) and try again.'
       throw (New-StartupAbortException 'Startup aborted because required ports are busy.')
     }
