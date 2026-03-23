@@ -37,10 +37,10 @@ if errorlevel 1 (
   echo [ERR ] Automatic merge from origin/main into custom hit a conflict. Startup stopped.
   echo [INFO] Resolve the merge conflict manually, then run start-windows.bat again.
   echo [INFO] Suggested next steps:
-  echo [INFO]   1) git status
-  echo [INFO]   2) fix conflict markers in the listed files
-  echo [INFO]   3) git add ...
-  echo [INFO]   4) git commit
+  echo [INFO]   1^) git status
+  echo [INFO]   2^) fix conflict markers in the listed files
+  echo [INFO]   3^) git add ...
+  echo [INFO]   4^) git commit
   goto :fail
 )
 

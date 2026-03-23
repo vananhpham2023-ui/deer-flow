@@ -13,6 +13,8 @@ assert.match(startBat, /git fetch origin main/i, "start-windows.bat should fetch
 assert.match(startBat, /git merge origin\/main/i, "start-windows.bat should merge origin/main into custom");
 assert.doesNotMatch(startBat, /git switch main/i, "start-windows.bat should not switch the working tree to main");
 assert.doesNotMatch(startBat, /git switch custom/i, "start-windows.bat should not need to switch back to custom");
+assert.doesNotMatch(startBat, /echo \[INFO\]\s+1\) git status/i, "start-windows.bat should not contain unescaped ) list items inside batch blocks");
+assert.match(startBat, /echo \[INFO\]\s+1\^\) git status/i, "start-windows.bat should escape ) list items inside batch blocks");
 assert.match(startBat, /scripts\\start-windows\.ps1/i, "start-windows.bat should still invoke the PowerShell startup script");
 assert.match(startBat, /merge.*conflict|conflict.*merge/i, "start-windows.bat should mention merge conflict handling");
 assert.match(startBat, /pause/i, "start-windows.bat should use a durable pause on failure");
