@@ -44,10 +44,9 @@ if not defined COMMIT_MESSAGE (
 )
 
 echo [INFO] Staging changes for %EXPECTED_BRANCH%...
-echo [INFO] Local-only files are excluded: .env, frontend/.env, config.yaml, extensions_config.json, backend/.langgraph_api/, .opencode_review_diff.txt, nul
+echo [INFO] Local-only files are excluded: .env, frontend/.env, config.yaml, extensions_config.json, .opencode_review_diff.txt, nul
 
 git add -A -- . ^
-  ":(exclude)backend/.langgraph_api" ^
   ":(exclude).opencode_review_diff.txt" ^
   ":(exclude)nul"
 if errorlevel 1 (

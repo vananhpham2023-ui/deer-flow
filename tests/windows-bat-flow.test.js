@@ -25,6 +25,7 @@ assert.match(backupBat, /set\s+"EXPECTED_BRANCH=custom"/i, "backup-custom.bat sh
 assert.doesNotMatch(backupBat, /git switch main/i, "backup-custom.bat should not switch branches");
 assert.doesNotMatch(backupBat, /git merge main/i, "backup-custom.bat should not merge official main");
 assert.match(backupBat, /set\s*\/p\s+"COMMIT_MESSAGE=Enter a commit message for this backup/i, "backup-custom.bat should prompt for a commit message when none is provided");
+assert.doesNotMatch(backupBat, /backend\/.langgraph_api/i, "backup-custom.bat should not try to exclude already gitignored backend/.langgraph_api");
 
 const startPs1 = fs.readFileSync(path.join(repoRoot, "scripts", "start-windows.ps1"), "utf8");
 assert.match(startPs1, /\$ports = @\(2024, 8001, 2026\)/, "start-windows.ps1 should preflight 2026 instead of 3000");
