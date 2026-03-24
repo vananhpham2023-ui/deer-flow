@@ -1,0 +1,17 @@
+INFO:langgraph_api.cli:
+
+        Welcome to
+
+¨j  ©°©¤©´©°©´©°©°©¤©´¨X¨T¨[©Ð©¤©´©°©¤©´©°©¤©´©Ð ©Ð
+¨U  ©À©¤©È©¦©¦©¦©¦ ©Ð¨U ¨j©À©Ð©¼©À©¤©È©À©¤©¼©À©¤©È
+¨m¨T¨a©Ø ©Ø©¼©¸©¼©¸©¤©¼¨^¨T¨a©Ø©¸©¤©Ø ©Ø©Ø  ©Ø ©Ø
+
+- \U0001f680 API: [36mhttp://127.0.0.1:2024[0m
+- \U0001f3a8 Studio UI: [36mhttps://smith.langchain.com/studio/?baseUrl=http://127.0.0.1:2024[0m
+- \U0001f4da API Docs: [36mhttp://127.0.0.1:2024/docs[0m
+
+This in-memory server is designed for development and testing.
+For production use, please use LangSmith Deployment.
+
+
+[version] A newer version of langgraph-api is available: 0.7.65 ¡ú 0.7.86  (pip install -U langgraph-api)

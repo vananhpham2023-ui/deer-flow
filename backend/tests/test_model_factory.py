@@ -286,6 +286,39 @@ def test_reasoning_effort_preserved_when_supported(monkeypatch):
     assert captured.get("reasoning_effort") == "minimal"
 
 
+def test_runtime_reasoning_effort_overrides_config_without_duplicate_kwargs(monkeypatch):
+    model = ModelConfig(
+        name="effort-configured",
+        display_name="effort-configured",
+        description=None,
+        use="langchain_openai:ChatOpenAI",
+        model="effort-configured",
+        supports_thinking=True,
+        supports_reasoning_effort=True,
+        supports_vision=False,
+        reasoning_effort="high",
+    )
+    cfg = _make_app_config([model])
+    _patch_factory(monkeypatch, cfg)
+
+    captured: dict = {}
+
+    class CapturingModel(FakeChatModel):
+        def __init__(self, **kwargs):
+            captured.update(kwargs)
+            BaseChatModel.__init__(self, **kwargs)
+
+    monkeypatch.setattr(factory_module, "resolve_class", lambda path, base: CapturingModel)
+
+    factory_module.create_chat_model(
+        name="effort-configured",
+        thinking_enabled=True,
+        reasoning_effort="minimal",
+    )
+
+    assert captured.get("reasoning_effort") == "minimal"
+
+
 # ---------------------------------------------------------------------------
 # thinking shortcut field
 # ---------------------------------------------------------------------------
@@ -591,8 +624,8 @@ def test_codex_provider_strips_unsupported_max_tokens(monkeypatch):
     factory_module.create_chat_model(name="codex", thinking_enabled=True)
 
     assert "max_tokens" not in FakeChatModel.captured_kwargs
-    
-    
+
+
 def test_openai_responses_api_settings_are_passed_to_chatopenai(monkeypatch):
     model = ModelConfig(
         name="gpt-5-responses",

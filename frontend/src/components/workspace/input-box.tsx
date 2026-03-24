@@ -58,6 +58,7 @@ import {
 import { getBackendBaseURL } from "@/core/config";
 import { useI18n } from "@/core/i18n/hooks";
 import { useModels } from "@/core/models/hooks";
+import { canSubmitPromptInput } from "@/core/threads/input-submit";
 import type { AgentThreadContext } from "@/core/threads";
 import { textOfMessage } from "@/core/threads/utils";
 import { cn } from "@/lib/utils";
@@ -240,7 +241,7 @@ export function InputBox({
         onStop?.();
         return;
       }
-      if (!message.text) {
+      if (!canSubmitPromptInput(message)) {
         return;
       }
       setFollowups([]);

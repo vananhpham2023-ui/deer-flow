@@ -30,6 +30,8 @@ function Remove-TestOverrides {
     'Invoke-WebRequest',
     'Start-Process',
     'Resolve-RepoRoot',
+    'Get-ConfigVersionInfo',
+    'Invoke-ConfigUpgradeIfNeeded',
     'Invoke-ConservativeAutoUpdate',
     'Ensure-FileFromExample',
     'Get-MissingConfigEnvironmentVariables',
@@ -51,9 +53,10 @@ function Remove-TestOverrides {
   $script:GitCalls = @()
   $script:InvokeWebRequestCalls = @()
   $script:StartProcessCalls = @()
-  $script:ServiceWindowCalls = @()
-  $global:LASTEXITCODE = 0
-}
+    $script:ServiceWindowCalls = @()
+    $script:ConfigUpgradeCalls = @()
+    $global:LASTEXITCODE = 0
+  }
 
 function Set-GitScenario {
   param(
@@ -291,6 +294,51 @@ tools:
       } finally {
         [Environment]::SetEnvironmentVariable('ACTIVE_TOOL_KEY', $null)
       }
+    }
+
+    It 'Invoke-ConfigUpgradeIfNeeded runs config-upgrade when config version is outdated' {
+      Set-HostCapture
+      $repoRoot = Join-Path $TestDrive 'repo-config-upgrade'
+      New-Item -ItemType Directory -Path $repoRoot | Out-Null
+      New-Item -ItemType Directory -Path (Join-Path $repoRoot 'scripts') | Out-Null
+      Set-Content -LiteralPath (Join-Path $repoRoot 'scripts\config-upgrade.sh') -Value '#!/usr/bin/env bash' -Encoding ASCII
+
+      function Get-ConfigVersionInfo {
+        param([string]$RepoRoot)
+        [pscustomobject]@{
+          UserVersion = 0
+          ExampleVersion = 3
+        }
+      }
+
+      function Start-Process {
+        param(
+          [string]$FilePath,
+          [object[]]$ArgumentList,
+          [string]$WorkingDirectory,
+          [switch]$Wait,
+          [switch]$NoNewWindow,
+          [switch]$PassThru
+        )
+
+        $script:ConfigUpgradeCalls += [pscustomobject]@{
+          FilePath = $FilePath
+          ArgumentList = $ArgumentList
+          WorkingDirectory = $WorkingDirectory
+          Wait = $Wait.IsPresent
+          NoNewWindow = $NoNewWindow.IsPresent
+        }
+        $global:LASTEXITCODE = 0
+        [pscustomobject]@{ ExitCode = 0 }
+      }
+
+      Invoke-ConfigUpgradeIfNeeded -RepoRoot $repoRoot
+
+      $script:ConfigUpgradeCalls.Count | Should Be 1
+      $script:ConfigUpgradeCalls[0].FilePath | Should Be 'bash'
+      ($script:ConfigUpgradeCalls[0].ArgumentList -join ' ') | Should Match 'config-upgrade\.sh'
+      ($script:HostMessages -join "`n") | Should Match 'config\.yaml is outdated'
+      ($script:HostMessages -join "`n") | Should Match 'Upgrading config\.yaml before startup'
     }
 
     It 'Test-PortFree returns false when a TCP listener is already bound' {

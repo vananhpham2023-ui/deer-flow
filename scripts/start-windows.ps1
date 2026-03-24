@@ -334,6 +334,94 @@ print(json.dumps(data))
   return ,$missing
 }
 
+function Get-ConfigVersionInfo {
+  param([Parameter(Mandatory = $true)][string]$RepoRoot)
+
+  $configPath = Join-Path $RepoRoot 'config.yaml'
+  $examplePath = Join-Path $RepoRoot 'config.example.yaml'
+
+  if (-not (Test-Path -LiteralPath $configPath) -or -not (Test-Path -LiteralPath $examplePath)) {
+    return $null
+  }
+
+  if (-not (Test-CommandExists 'python')) {
+    return $null
+  }
+
+  $tempScriptPath = [System.IO.Path]::ChangeExtension([System.IO.Path]::GetTempFileName(), '.py')
+  try {
+    $pythonScript = @'
+import json
+import pathlib
+import sys
+
+import yaml
+
+def load_version(path_str):
+    path = pathlib.Path(path_str)
+    if not path.exists():
+        return 0
+    with path.open(encoding="utf-8") as fh:
+        data = yaml.safe_load(fh) or {}
+    raw = data.get("config_version", 0)
+    try:
+        return int(raw)
+    except (TypeError, ValueError):
+        return 0
+
+print(json.dumps({
+    "user_version": load_version(sys.argv[1]),
+    "example_version": load_version(sys.argv[2]),
+}))
+'@
+    Set-Content -LiteralPath $tempScriptPath -Value $pythonScript -Encoding UTF8
+    $json = & python $tempScriptPath $configPath $examplePath 2>$null
+    if ($LASTEXITCODE -ne 0 -or -not $json) {
+      return $null
+    }
+
+    $parsed = $json | ConvertFrom-Json
+    return [pscustomobject]@{
+      UserVersion = [int]$parsed.user_version
+      ExampleVersion = [int]$parsed.example_version
+    }
+  } finally {
+    Remove-Item -LiteralPath $tempScriptPath -Force -ErrorAction SilentlyContinue
+  }
+}
+
+function Invoke-ConfigUpgradeIfNeeded {
+  param([Parameter(Mandatory = $true)][string]$RepoRoot)
+
+  $versionInfo = Get-ConfigVersionInfo -RepoRoot $RepoRoot
+  if ($null -eq $versionInfo) {
+    return
+  }
+
+  if ($versionInfo.UserVersion -ge $versionInfo.ExampleVersion) {
+    return
+  }
+
+  Write-Warn "config.yaml is outdated (version $($versionInfo.UserVersion), latest $($versionInfo.ExampleVersion))."
+  Write-Info 'Upgrading config.yaml before startup...'
+
+  $upgradeScript = Join-Path $RepoRoot 'scripts\config-upgrade.sh'
+  if (-not (Test-Path -LiteralPath $upgradeScript)) {
+    throw (New-StartupAbortException 'Startup aborted because scripts/config-upgrade.sh was not found.')
+  }
+
+  if (-not (Test-CommandExists 'bash')) {
+    Write-Err 'bash is required to run scripts/config-upgrade.sh automatically.'
+    Write-Host 'Install Git Bash or another Bash-compatible shell, then run make config-upgrade manually.'
+    throw (New-StartupAbortException 'Startup aborted because config upgrade requires bash.')
+  }
+
+  $upgradeProcess = Start-Process -FilePath 'bash' -ArgumentList @($upgradeScript) -WorkingDirectory $RepoRoot -Wait -NoNewWindow -PassThru
+  if ($upgradeProcess.ExitCode -ne 0) {
+    throw (New-StartupAbortException 'Startup aborted because config-upgrade failed.')
+  }
+}
+
 function Test-BackendDepsPresent {
   param([Parameter(Mandatory = $true)][string]$RepoRoot)
   return Test-Path -LiteralPath (Join-Path $RepoRoot 'backend\.venv')
@@ -583,6 +671,7 @@ function Invoke-DeerFlowWindowsStart {
     Ensure-FileFromExample -Path (Join-Path $repoRoot '.env') -ExamplePath (Join-Path $repoRoot '.env.example')
     Ensure-FileFromExample -Path (Join-Path $repoRoot 'frontend\.env') -ExamplePath (Join-Path $repoRoot 'frontend\.env.example')
     Ensure-FileFromExample -Path (Join-Path $repoRoot 'extensions_config.json') -ExamplePath (Join-Path $repoRoot 'extensions_config.example.json') -AllowEmptyJson
+    Invoke-ConfigUpgradeIfNeeded -RepoRoot $repoRoot
 
     $missingConfigEnv = Get-MissingConfigEnvironmentVariables -ConfigPath (Join-Path $repoRoot 'config.yaml')
     if ($missingConfigEnv.Count -gt 0) {
