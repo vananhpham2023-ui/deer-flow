@@ -407,18 +407,25 @@ function Invoke-ConfigUpgradeIfNeeded {
 
   $upgradeScript = Join-Path $RepoRoot 'scripts\config-upgrade.sh'
   if (-not (Test-Path -LiteralPath $upgradeScript)) {
-    throw (New-StartupAbortException 'Startup aborted because scripts/config-upgrade.sh was not found.')
+    Write-Warn 'scripts/config-upgrade.sh was not found. Continuing startup with the current config.yaml.'
+    return
   }
 
   if (-not (Test-CommandExists 'bash')) {
-    Write-Err 'bash is required to run scripts/config-upgrade.sh automatically.'
-    Write-Host 'Install Git Bash or another Bash-compatible shell, then run make config-upgrade manually.'
-    throw (New-StartupAbortException 'Startup aborted because config upgrade requires bash.')
+    Write-Warn 'bash is not available, so config.yaml was not auto-upgraded. Continuing startup.'
+    Write-Host 'Later, run `make config-upgrade` manually after installing Git Bash or another Bash-compatible shell.'
+    return
   }
 
-  $upgradeProcess = Start-Process -FilePath 'bash' -ArgumentList @($upgradeScript) -WorkingDirectory $RepoRoot -Wait -NoNewWindow -PassThru
-  if ($upgradeProcess.ExitCode -ne 0) {
-    throw (New-StartupAbortException 'Startup aborted because config-upgrade failed.')
+  try {
+    $upgradeProcess = Start-Process -FilePath 'bash' -ArgumentList @($upgradeScript) -WorkingDirectory $RepoRoot -Wait -NoNewWindow -PassThru
+    if ($upgradeProcess.ExitCode -ne 0) {
+      Write-Warn 'Failed to auto-upgrade config.yaml. Continuing startup with the current config.yaml.'
+      Write-Host 'Later, run `make config-upgrade` manually to merge new config fields.'
+    }
+  } catch {
+    Write-Warn ("Failed to auto-upgrade config.yaml: {0}. Continuing startup with the current config.yaml." -f $_.Exception.Message)
+    Write-Host 'Later, run `make config-upgrade` manually to merge new config fields.'
   }
 }
 

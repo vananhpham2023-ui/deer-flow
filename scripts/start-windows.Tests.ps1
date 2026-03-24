@@ -341,6 +341,47 @@ tools:
       ($script:HostMessages -join "`n") | Should Match 'Upgrading config\.yaml before startup'
     }
 
+    It 'Invoke-ConfigUpgradeIfNeeded warns and continues when config-upgrade fails' {
+      Set-HostCapture
+      $repoRoot = Join-Path $TestDrive 'repo-config-upgrade-fails'
+      New-Item -ItemType Directory -Path $repoRoot | Out-Null
+      New-Item -ItemType Directory -Path (Join-Path $repoRoot 'scripts') | Out-Null
+      Set-Content -LiteralPath (Join-Path $repoRoot 'scripts\config-upgrade.sh') -Value '#!/usr/bin/env bash' -Encoding ASCII
+
+      function Get-ConfigVersionInfo {
+        param([string]$RepoRoot)
+        [pscustomobject]@{
+          UserVersion = 0
+          ExampleVersion = 3
+        }
+      }
+
+      function Start-Process {
+        param(
+          [string]$FilePath,
+          [object[]]$ArgumentList,
+          [string]$WorkingDirectory,
+          [switch]$Wait,
+          [switch]$NoNewWindow,
+          [switch]$PassThru
+        )
+
+        $script:ConfigUpgradeCalls += [pscustomobject]@{
+          FilePath = $FilePath
+          ArgumentList = $ArgumentList
+          WorkingDirectory = $WorkingDirectory
+        }
+        $global:LASTEXITCODE = 1
+        [pscustomobject]@{ ExitCode = 1 }
+      }
+
+      { Invoke-ConfigUpgradeIfNeeded -RepoRoot $repoRoot } | Should Not Throw
+
+      $script:ConfigUpgradeCalls.Count | Should Be 1
+      ($script:HostMessages -join "`n") | Should Match 'Failed to auto-upgrade config\.yaml'
+      ($script:HostMessages -join "`n") | Should Match 'make config-upgrade'
+    }
+
     It 'Test-PortFree returns false when a TCP listener is already bound' {
       $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, 0)
       $listener.Start()
