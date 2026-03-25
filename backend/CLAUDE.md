@@ -83,6 +83,16 @@ make dev        # Start all services (LangGraph + Gateway + Frontend + Nginx), w
 make stop       # Stop all services
 ```
 
+WSL dual-repo runtime note for this workflow:
+- Windows should bridge into a WSL launcher checkout, not directly into the runtime repo and not into the old Windows-local startup orchestrator.
+- Keep the launcher checkout in the WSL Linux filesystem (for example `~/deer-flow-launcher`), not under `/mnt/<drive>/...`.
+- Keep the official runtime clone in the WSL Linux filesystem as a separate checkout (for example `~/deer-flow`), not under `/mnt/<drive>/...`.
+- Only the runtime repo is auto-updated on entry, and it must stay on official `origin`, `main`, and a clean working tree.
+- Prefer an external `DEER_FLOW_HOME` so DeerFlow runtime data does not dirty either the launcher checkout or the runtime clone.
+- `SOUL.md`, `USER.md`, custom agents, and other personalized runtime data should live under that external data root and be resolved through DeerFlow's existing `Paths.base_dir` / `DEER_FLOW_HOME` behavior.
+- Prefer `memory.storage_path` relative to `DEER_FLOW_HOME` or as an absolute external path so long-term memory survives repo updates without modifying the runtime clone.
+- Launcher/session metadata for scoped stop behavior should live under the external data root, not inside either repo checkout.
+
 **Backend directory** (for backend development only):
 ```bash
 make install    # Install backend dependencies

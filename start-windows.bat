@@ -1,63 +1,48 @@
 @echo off
 setlocal EnableExtensions
 
-rem Ensure we run from repo root (where this bat lives).
-set "REPO_ROOT=%~dp0"
-set "EXPECTED_BRANCH=custom"
+set "WSL_LAUNCHER_ROOT=~/deer-flow-launcher"
+set "START_SCRIPT=%WSL_LAUNCHER_ROOT%/scripts/start-wsl-launcher.sh"
 
-pushd "%REPO_ROOT%"
-
-for /f "delims=" %%i in ('git rev-parse --abbrev-ref HEAD 2^>nul') do set "CURRENT_BRANCH=%%i"
-if not defined CURRENT_BRANCH (
-  echo [ERR ] git is unavailable or this is not a git repository.
-  goto :fail
-)
-
-if /I not "%CURRENT_BRANCH%"=="%EXPECTED_BRANCH%" (
-  echo [ERR ] Current branch is "%CURRENT_BRANCH%". Switch to "%EXPECTED_BRANCH%" before startup.
-  goto :fail
-)
-
-echo [INFO] Backing up local custom changes before startup...
-powershell -NoLogo -NoProfile -Command "& '.\backup-custom.bat'"
+wsl --status >nul 2>nul
 if errorlevel 1 (
-  echo [ERR ] backup-custom.bat failed. Startup aborted.
+  echo [ERR ] wsl is unavailable. Install WSL and try again.
   goto :fail
 )
 
-echo [INFO] Syncing official upstream main...
-git fetch origin main
+if defined DEER_FLOW_WSL_DISTRO (
+  for /f "delims=" %%i in ('wsl -l -q 2^>nul') do (
+    if /I "%%i"=="%DEER_FLOW_WSL_DISTRO%" set "WSL_FOUND=1"
+  )
+  if not defined WSL_FOUND (
+    echo [ERR ] WSL distro "%DEER_FLOW_WSL_DISTRO%" is unavailable.
+    goto :fail
+  )
+  wsl -d "%DEER_FLOW_WSL_DISTRO%" bash -lc "test -f '%START_SCRIPT%'"
+) else (
+  wsl bash -lc "test -f '%START_SCRIPT%'"
+)
 if errorlevel 1 (
-  echo [ERR ] Failed to fetch origin/main.
+  echo [ERR ] WSL launcher is not installed at %WSL_LAUNCHER_ROOT%.
+  echo [INFO] Install the launcher checkout in WSL first, then run start-windows.bat again.
+  echo [INFO] Suggested setup:
+  echo [INFO]   1^) wsl
+  echo [INFO]   2^) cd ~
+  echo [INFO]   3^) git clone ^<launcher-repo^> deer-flow-launcher
   goto :fail
 )
 
-git merge origin/main
-if errorlevel 1 (
-  echo [ERR ] Automatic merge from origin/main into custom hit a conflict. Startup stopped.
-  echo [INFO] Resolve the merge conflict manually, then run start-windows.bat again.
-  echo [INFO] Suggested next steps:
-  echo [INFO]   1^) git status
-  echo [INFO]   2^) fix conflict markers in the listed files
-  echo [INFO]   3^) git add ...
-  echo [INFO]   4^) git commit
-  goto :fail
+echo [INFO] Launching DeerFlow via WSL...
+if defined DEER_FLOW_WSL_DISTRO (
+  wsl -d "%DEER_FLOW_WSL_DISTRO%" bash "%START_SCRIPT%"
+) else (
+  wsl bash "%START_SCRIPT%"
 )
-
-echo [INFO] Launching local Windows startup flow...
-powershell -NoProfile -ExecutionPolicy Bypass -File "%REPO_ROOT%scripts\start-windows.ps1"
-if errorlevel 1 (
-  goto :fail
-)
-
-popd
+set "EXITCODE=%ERRORLEVEL%"
 
 endlocal
-exit /b 0
+exit /b %EXITCODE%
 
 :fail
-echo.
-pause
-popd
 endlocal
 exit /b 1

@@ -227,30 +227,101 @@ If you prefer running services locally:
 
 Prerequisite: complete the "Configuration" steps above first (`make config` and model API keys). `make dev` requires a valid configuration file (defaults to `config.yaml` in the project root; can be overridden via `DEER_FLOW_CONFIG_PATH`).
 
-**Windows one-click startup**
+**Windows one-click startup (WSL dual-repo, primary path)**
 
-For the Windows local path, use `start-windows.bat` as the one-click entrypoint. It first backs up your current `custom` branch to `myorigin/custom`, then fetches the latest official `origin/main`, merges `origin/main` into `custom`, and finally starts DeerFlow in local mode without Docker. When startup succeeds, it opens `http://localhost:2026` and uses the frontend dev proxy for the local backend/LangGraph, so nginx is not required on this path.
-Use this as an alternative to the manual local-development steps below.
+For Windows users, `start-windows.bat` is now only a thin shim into a WSL-native launcher checkout. The intended runtime path is:
 
-- Prerequisites: Node.js 22+, `pnpm`, Python 3.12+, `uv`; `git` is optional, but required for auto-update checks
-- Install dependencies first:
+- keep a dedicated WSL launcher checkout in the Linux filesystem, for example `~/deer-flow-launcher`
+- keep a separate clean official DeerFlow runtime clone in the Linux filesystem, for example `~/deer-flow`
+- keep all user-owned runtime data outside both repos, for example `~/.config/deer-flow-user/runtime-home`
+- let the launcher perform conservative auto-update only for the runtime repo before startup
 
-  ```bash
-  cd backend
-  uv sync
-  cd ..
-  cd frontend
-  pnpm install
-  ```
+Conservative runtime auto-update means the launcher only proceeds automatically when the runtime clone:
 
-- `start-windows.bat` must be run from the `custom` branch; if merging fetched `origin/main` into `custom` hits a conflict, startup stops and asks you to resolve it manually before retrying
-- Inside `scripts/start-windows.ps1`, official auto-update checks only proceed automatically on the official `main` branch when it tracks `origin/main`; known non-official repos or other branch tracking setups are skipped, and startup stops if git metadata cannot be determined reliably
-- The script does not kill existing processes; if required ports are already in use, it stops and asks you to free them first
-- For verification or troubleshooting, Windows-specific PowerShell checks live in `scripts/start-windows.Tests.ps1` and can be run with:
+- the runtime clone uses the official DeerFlow `origin`
+- the current branch is `main`
+- the working tree is clean
+- `git fetch origin` and `git pull --ff-only origin main` both succeed
 
-  ```powershell
-  powershell -NoLogo -NoProfile -Command "Invoke-Pester -Script '.\\scripts\\start-windows.Tests.ps1'"
-  ```
+If any of those checks fail, startup stops and prints guidance instead of forcing an update.
+
+Recommended setup for this workflow:
+
+1. Open WSL and install the launcher checkout in the Linux filesystem:
+
+   ```bash
+   cd ~
+   git clone <launcher-repo> deer-flow-launcher
+   cd deer-flow-launcher
+   ```
+
+2. Create a clean official runtime clone in the Linux filesystem:
+
+   ```bash
+   cd ~
+   git clone https://github.com/bytedance/deer-flow.git deer-flow
+   cd deer-flow
+   ```
+
+3. Install runtime dependencies in that WSL runtime clone:
+
+   ```bash
+   cd backend
+   uv sync
+   cd ../frontend
+   pnpm install
+   cd ..
+   ```
+
+4. Generate config before first startup:
+
+   ```bash
+   make config
+   ```
+
+5. Keep personal runtime data outside both the launcher repo and the runtime repo:
+
+   - use an external `DEER_FLOW_HOME`
+   - keep `SOUL.md`, `USER.md`, agents, and memory files under that external data root
+   - keep `memory.storage_path` relative to `DEER_FLOW_HOME` or as an absolute external path
+   - keep launcher/session metadata there as well
+
+6. Start from Windows:
+
+   ```bat
+   start-windows.bat
+   ```
+
+7. Stop from Windows:
+
+   ```bat
+   stop-windows.bat
+   ```
+
+Notes for this workflow:
+
+- `start-windows.bat` no longer performs backup-custom / merge-into-custom / Windows-local multi-window orchestration
+- neither the launcher repo nor the runtime repo should live under `/mnt/<drive>/...`
+- Windows no longer launches the runtime from the current Windows checkout
+- if config is missing, generate it with `make config`
+- if config is outdated, update it with `make config-upgrade`
+- if backend dependencies are missing, run `cd backend && uv sync`
+- if frontend dependencies are missing, run `cd frontend && pnpm install`
+- stop is intended to be launcher/session-scoped via external session metadata, not a broad distro-wide process kill path
+
+For verification or troubleshooting of the new bridge/runtime path, run:
+
+```powershell
+powershell -NoLogo -NoProfile -Command "Invoke-Pester -Script '.\scripts\windows-bat-bridge.Tests.ps1'"
+```
+
+```bash
+bash scripts/tests/test-wsl-launcher-runtime.sh
+```
+
+**Legacy/fallback Windows-local path**
+
+The older Windows-local startup flow (`scripts/start-windows.ps1` plus Windows-managed local processes) is now considered a legacy/fallback path for this workflow. The earlier single-path WSL launcher approach that still depended on the current Windows checkout is also superseded by the dual-repo WSL design above.
 
 1. **Check prerequisites**:
    ```bash
