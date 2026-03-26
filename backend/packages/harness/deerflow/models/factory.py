@@ -61,6 +61,10 @@ def create_chat_model(name: str | None = None, thinking_enabled: bool = False, *
     if not model_config.supports_reasoning_effort and "reasoning_effort" in kwargs:
         del kwargs["reasoning_effort"]
 
+    explicit_reasoning_effort = kwargs.get("reasoning_effort")
+    if explicit_reasoning_effort is not None and "reasoning_effort" in model_settings_from_config:
+        model_settings_from_config.pop("reasoning_effort", None)
+
     # For Codex Responses API models: map thinking mode to reasoning_effort
     from deerflow.models.openai_codex_provider import CodexChatModel
 

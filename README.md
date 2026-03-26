@@ -1,6 +1,6 @@
 # 🦌 DeerFlow - 2.0
 
-English | [中文](./README_zh.md) | [日本語](./README_ja.md)
+English | [中文](./README_zh.md) | [日本語](./README_ja.md) | [Français](./README_fr.md) | [Русский](./README_ru.md)
 
 [![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](./backend/pyproject.toml)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)](./Makefile)
@@ -204,6 +204,9 @@ make docker-start   # Start services (auto-detects sandbox mode from config.yaml
 `make docker-start` starts `provisioner` only when `config.yaml` uses provisioner mode (`sandbox.use: deerflow.community.aio_sandbox:AioSandboxProvider` with `provisioner_url`).
 Backend processes automatically pick up `config.yaml` changes on the next config access, so model metadata updates do not require a manual restart during development.
 
+> [!TIP]
+> On Linux, if Docker-based commands fail with `permission denied while trying to connect to the Docker daemon socket at unix:///var/run/docker.sock`, add your user to the `docker` group and re-login before retrying. See [CONTRIBUTING.md](CONTRIBUTING.md#linux-docker-daemon-permission-denied) for the full fix.
+
 **Production** (builds images locally, mounts runtime config and data):
 
 ```bash
@@ -223,6 +226,102 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for detailed Docker development guide.
 If you prefer running services locally:
 
 Prerequisite: complete the "Configuration" steps above first (`make config` and model API keys). `make dev` requires a valid configuration file (defaults to `config.yaml` in the project root; can be overridden via `DEER_FLOW_CONFIG_PATH`).
+
+**Windows one-click startup (WSL dual-repo, primary path)**
+
+For Windows users, `start-windows.bat` is now only a thin shim into a WSL-native launcher checkout. The intended runtime path is:
+
+- keep a dedicated WSL launcher checkout in the Linux filesystem, for example `~/deer-flow-launcher`
+- keep a separate clean official DeerFlow runtime clone in the Linux filesystem, for example `~/deer-flow`
+- keep all user-owned runtime data outside both repos, for example `~/.config/deer-flow-user/runtime-home`
+- let the launcher perform conservative auto-update only for the runtime repo before startup
+
+Conservative runtime auto-update means the launcher only proceeds automatically when the runtime clone:
+
+- the runtime clone uses the official DeerFlow `origin`
+- the current branch is `main`
+- the working tree is clean
+- `git fetch origin` and `git pull --ff-only origin main` both succeed
+
+If any of those checks fail, startup stops and prints guidance instead of forcing an update.
+
+Recommended setup for this workflow:
+
+1. Open WSL and install the launcher checkout in the Linux filesystem:
+
+   ```bash
+   cd ~
+   git clone <launcher-repo> deer-flow-launcher
+   cd deer-flow-launcher
+   ```
+
+2. Create a clean official runtime clone in the Linux filesystem:
+
+   ```bash
+   cd ~
+   git clone https://github.com/bytedance/deer-flow.git deer-flow
+   cd deer-flow
+   ```
+
+3. Install runtime dependencies in that WSL runtime clone:
+
+   ```bash
+   cd backend
+   uv sync
+   cd ../frontend
+   pnpm install
+   cd ..
+   ```
+
+4. Generate config before first startup:
+
+   ```bash
+   make config
+   ```
+
+5. Keep personal runtime data outside both the launcher repo and the runtime repo:
+
+   - use an external `DEER_FLOW_HOME`
+   - keep `SOUL.md`, `USER.md`, agents, and memory files under that external data root
+   - keep `memory.storage_path` relative to `DEER_FLOW_HOME` or as an absolute external path
+   - keep launcher/session metadata there as well
+
+6. Start from Windows:
+
+   ```bat
+   start-windows.bat
+   ```
+
+7. Stop from Windows:
+
+   ```bat
+   stop-windows.bat
+   ```
+
+Notes for this workflow:
+
+- `start-windows.bat` no longer performs backup-custom / merge-into-custom / Windows-local multi-window orchestration
+- neither the launcher repo nor the runtime repo should live under `/mnt/<drive>/...`
+- Windows no longer launches the runtime from the current Windows checkout
+- if config is missing, generate it with `make config`
+- if config is outdated, update it with `make config-upgrade`
+- if backend dependencies are missing, run `cd backend && uv sync`
+- if frontend dependencies are missing, run `cd frontend && pnpm install`
+- stop is intended to be launcher/session-scoped via external session metadata, not a broad distro-wide process kill path
+
+For verification or troubleshooting of the new bridge/runtime path, run:
+
+```powershell
+powershell -NoLogo -NoProfile -Command "Invoke-Pester -Script '.\scripts\windows-bat-bridge.Tests.ps1'"
+```
+
+```bash
+bash scripts/tests/test-wsl-launcher-runtime.sh
+```
+
+**Legacy/fallback Windows-local path**
+
+The older Windows-local startup flow (`scripts/start-windows.ps1` plus Windows-managed local processes) is now considered a legacy/fallback path for this workflow. The earlier single-path WSL launcher approach that still depended on the current Windows checkout is also superseded by the dual-repo WSL design above.
 
 1. **Check prerequisites**:
    ```bash
@@ -493,7 +592,7 @@ DeerFlow is model-agnostic — it works with any LLM that implements the OpenAI-
 
 ## Embedded Python Client
 
-DeerFlow can be used as an embedded Python library without running the full HTTP services. The `DeerFlowClient` provides direct in-process access to all agent and Gateway capabilities, returning the same response schemas as the HTTP Gateway API:
+DeerFlow can be used as an embedded Python library without running the full HTTP services. The `DeerFlowClient` provides direct in-process access to all agent and Gateway capabilities, returning the same response schemas as the HTTP Gateway API. The HTTP Gateway also exposes `DELETE /api/threads/{thread_id}` to remove DeerFlow-managed local thread data after the LangGraph thread itself has been deleted:
 
 ```python
 from deerflow.client import DeerFlowClient

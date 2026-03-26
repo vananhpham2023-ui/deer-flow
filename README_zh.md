@@ -1,6 +1,6 @@
 # 🦌 DeerFlow - 2.0
 
-[English](./README.md) | 中文 | [日本語](./README_ja.md)
+[English](./README.md) | 中文 | [日本語](./README_ja.md) | [Français](./README_fr.md)
 
 [![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](./backend/pyproject.toml)
 [![Node.js](https://img.shields.io/badge/Node.js-22%2B-339933?logo=node.js&logoColor=white)](./Makefile)
@@ -167,6 +167,102 @@ make down   # 停止并移除容器
 如果你更希望直接在本地启动各个服务：
 
 前提：先完成上面的“配置”步骤（`make config` 和模型 API key 配置）。`make dev` 需要有效配置文件，默认读取项目根目录下的 `config.yaml`，也可以通过 `DEER_FLOW_CONFIG_PATH` 覆盖。
+
+**Windows 一键启动（WSL 双仓主路径）**
+
+对于 Windows 用户，`start-windows.bat` 现在只是一个很薄的 WSL shim，它会进入一个 WSL 内部的 launcher checkout，而不是再从当前 Windows 仓库直接管理运行时。推荐运行路径是：
+
+- 在 WSL Linux 文件系统中维护一份 launcher 仓库，例如 `~/deer-flow-launcher`
+- 在 WSL Linux 文件系统中维护一份独立的官方 runtime 仓库，例如 `~/deer-flow`
+- 在两个仓库之外维护一份用户数据根，例如 `~/.config/deer-flow-user/runtime-home`
+- 每次从 Windows 入口进入时，由 launcher 仅对 runtime 仓库做保守自动更新，然后再启动
+
+这里的“保守自动更新”表示只有 runtime 仓库在以下条件同时满足时才会自动继续：
+
+- runtime clone 使用官方 DeerFlow `origin`
+- 当前分支是 `main`
+- 工作区是干净的
+- `git fetch origin` 和 `git pull --ff-only origin main` 都成功
+
+如果任一条件不满足，启动会停止并给出明确提示，而不会强行更新。
+
+这条工作流的推荐初始化步骤：
+
+1. 先进入 WSL，在 Linux 文件系统里安装 launcher checkout：
+
+   ```bash
+   cd ~
+   git clone <launcher-repo> deer-flow-launcher
+   cd deer-flow-launcher
+   ```
+
+2. 在 Linux 文件系统里创建官方 runtime clone：
+
+   ```bash
+   cd ~
+   git clone https://github.com/bytedance/deer-flow.git deer-flow
+   cd deer-flow
+   ```
+
+3. 在 runtime clone 里安装依赖：
+
+   ```bash
+   cd backend
+   uv sync
+   cd ../frontend
+   pnpm install
+   cd ..
+   ```
+
+4. 首次启动前先生成配置：
+
+   ```bash
+   make config
+   ```
+
+5. 把个人运行数据放在 launcher/runtime 仓库之外：
+
+   - 使用外部 `DEER_FLOW_HOME`
+   - 把 `SOUL.md`、`USER.md`、agents、memory 等内容放在这个外部数据根下
+   - `memory.storage_path` 应相对于 `DEER_FLOW_HOME` 或使用外部绝对路径
+   - launcher/session metadata 也放在这个外部数据根下
+
+6. 从 Windows 启动：
+
+   ```bat
+   start-windows.bat
+   ```
+
+7. 从 Windows 停止：
+
+   ```bat
+   stop-windows.bat
+   ```
+
+这条工作流下的补充说明：
+
+- `start-windows.bat` 不再负责 backup-custom / merge-into-custom / Windows 本地多窗口编排
+- launcher repo 和 runtime repo 都应放在 WSL 的 Linux 文件系统里，不要放到 `/mnt/<drive>/...`
+- Windows 不再从当前 Windows 仓库直接发起 runtime 热路径
+- 如果缺少配置，运行 `make config`
+- 如果配置过旧，运行 `make config-upgrade`
+- 如果 backend 依赖缺失，运行 `cd backend && uv sync`
+- 如果 frontend 依赖缺失，运行 `cd frontend && pnpm install`
+- stop 的主路径应该依赖 launcher/session-scoped metadata，而不是泛化的 distro-wide 进程匹配
+
+如需验证或排查新的 bridge/runtime 路径，可运行：
+
+```powershell
+powershell -NoLogo -NoProfile -Command "Invoke-Pester -Script '.\scripts\windows-bat-bridge.Tests.ps1'"
+```
+
+```bash
+bash scripts/tests/test-wsl-launcher-runtime.sh
+```
+
+**旧的 Windows 本地路径（legacy/fallback）**
+
+较早的 Windows 本地启动流程（`scripts/start-windows.ps1` 加上 Windows 本地进程编排）现在对这条工作流来说属于 legacy/fallback。之前那种虽然走 WSL、但仍依赖当前 Windows 仓库作为 launcher 的单路径方案，也已经被这里的双仓 WSL 设计取代。
 
 1. **检查依赖环境**：
    ```bash
