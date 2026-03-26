@@ -26,6 +26,7 @@ deerflow_update_runtime_repo
 deerflow_require_external_data_root
 deerflow_require_runtime_config_ready
 deerflow_require_runtime_dependencies
+deerflow_require_openai_api_key
 deerflow_write_session_manifest
 deerflow_run_make_dev
 

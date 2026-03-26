@@ -69,10 +69,11 @@ setup_testbin() {
   export DEER_FLOW_WSL_RUNTIME_REPO="$TEST_TMPDIR/runtime/deer-flow"
   export DEER_FLOW_DATA_ROOT="$TEST_TMPDIR/data-root"
   export DEER_FLOW_OFFICIAL_REPO_URL="https://github.com/bytedance/deer-flow.git"
-  unset DEER_FLOW_LAUNCHER_EXEC_PATH
+  export DEER_FLOW_LAUNCHER_EXEC_PATH="$TEST_TMPDIR/launcher-exec"
   export TEST_GIT_ORIGIN_URL="https://github.com/bytedance/deer-flow"
   export TEST_GIT_BRANCH="main"
   export TEST_GIT_STATUS=""
+  unset OPENAI_API_KEY
 }
 
 write_mock_git() {
@@ -130,10 +131,24 @@ write_mock_make() {
   cat > "$TEST_BIN_DIR/make" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
+printf 'UV_NO_SYNC=%s\n' "${UV_NO_SYNC:-}" >> "$TEST_LOG"
+printf 'DEERFLOW_NGINX_BIN=%s\n' "${DEERFLOW_NGINX_BIN:-}" >> "$TEST_LOG"
+printf 'DEERFLOW_REAL_PNPM_BIN=%s\n' "${DEERFLOW_REAL_PNPM_BIN:-}" >> "$TEST_LOG"
+printf 'PATH=%s\n' "$PATH" >> "$TEST_LOG"
 printf 'make %s\n' "$*" >> "$TEST_LOG"
 exit 0
 EOF
   chmod +x "$TEST_BIN_DIR/make"
+}
+
+write_mock_pnpm() {
+  cat > "$TEST_BIN_DIR/pnpm" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+printf 'real-pnpm %s\n' "$*" >> "$TEST_LOG"
+exit 0
+EOF
+  chmod +x "$TEST_BIN_DIR/pnpm"
 }
 
 run_install() {
@@ -241,15 +256,24 @@ make_runtime_ready() {
   mkdir -p "$DEER_FLOW_WSL_RUNTIME_REPO/.git"
   mkdir -p "$DEER_FLOW_WSL_RUNTIME_REPO/backend/.venv"
   mkdir -p "$DEER_FLOW_WSL_RUNTIME_REPO/frontend/node_modules"
+  export OPENAI_API_KEY="test-openai-key"
   cat > "$DEER_FLOW_WSL_RUNTIME_REPO/config.yaml" <<'EOF'
 config_version: 3
 models:
-  default: test-model
+  - name: test-model
+    display_name: Test Model
+    use: langchain_openai:ChatOpenAI
+    model: gpt-5.4
+    api_key: $OPENAI_API_KEY
 EOF
   cat > "$DEER_FLOW_WSL_RUNTIME_REPO/config.example.yaml" <<'EOF'
 config_version: 3
 models:
-  default: test-model
+  - name: test-model
+    display_name: Test Model
+    use: langchain_openai:ChatOpenAI
+    model: gpt-5.4
+    api_key: $OPENAI_API_KEY
 EOF
 }
 
@@ -408,10 +432,11 @@ test_start_requires_official_origin_main_and_clean_tree() {
   assert_contains "$output" 'clean'
 }
 
-test_start_fetches_before_pull_and_runs_make_dev() {
+test_start_fetches_before_pull_and_runs_make_dev_daemon() {
   setup_testbin
   write_mock_git
   write_mock_make
+  write_mock_pnpm
   run_install >/dev/null
   make_runtime_ready
   local output status log
@@ -424,7 +449,70 @@ test_start_fetches_before_pull_and_runs_make_dev() {
   assert_contains "$log" 'git fetch origin'
   assert_contains "$log" 'git pull --ff-only origin main'
   assert_order "$log" 'git fetch origin' 'git pull --ff-only origin main'
-  assert_contains "$log" 'make dev'
+  assert_contains "$log" 'make dev-daemon'
+}
+
+test_start_runs_make_dev_daemon_with_uv_no_sync() {
+  setup_testbin
+  write_mock_git
+  write_mock_make
+  write_mock_pnpm
+  run_install >/dev/null
+  make_runtime_ready
+  local output status log
+  set +e
+  output="$(run_start)"
+  status=$?
+  set -e
+  assert_status 0 "$status"
+  log="$(cat "$TEST_LOG")"
+  assert_contains "$log" 'UV_NO_SYNC=1'
+  assert_contains "$log" 'make dev-daemon'
+}
+
+test_start_prepares_runtime_wrappers_for_daemon_start() {
+  setup_testbin
+  write_mock_git
+  write_mock_make
+  write_mock_pnpm
+  run_install >/dev/null
+  make_runtime_ready
+  local output status log wrapper_path wrapper_dir pnpm_wrapper_path
+  set +e
+  output="$(run_start)"
+  status=$?
+  set -e
+  assert_status 0 "$status"
+  wrapper_dir="$DEER_FLOW_DATA_ROOT/launcher-bin"
+  wrapper_path="$wrapper_dir/nginx"
+  pnpm_wrapper_path="$wrapper_dir/pnpm"
+  [[ -x "$wrapper_path" ]] || fail "expected nginx wrapper at $wrapper_path"
+  [[ -x "$pnpm_wrapper_path" ]] || fail "expected pnpm wrapper at $pnpm_wrapper_path"
+  log="$(cat "$TEST_LOG")"
+  assert_contains "$log" "PATH=$wrapper_dir:"
+  assert_contains "$log" 'DEERFLOW_NGINX_BIN='
+  assert_contains "$log" 'DEERFLOW_REAL_PNPM_BIN='
+  assert_contains "$(cat "$wrapper_path")" 'DEERFLOW_NGINX_ERROR_LOG'
+  assert_contains "$(cat "$pnpm_wrapper_path")" 'next dev --turbo'
+}
+
+test_start_requires_openai_api_key_env() {
+  setup_testbin
+  write_mock_git
+  write_mock_make
+  write_mock_pnpm
+  run_install >/dev/null
+  make_runtime_ready
+  unset OPENAI_API_KEY
+  local output status
+
+  set +e
+  output="$(run_start)"
+  status=$?
+  set -e
+
+  assert_status 1 "$status"
+  assert_contains "$output" 'OPENAI_API_KEY'
 }
 
 test_start_checks_config_and_dependencies_after_pull() {
@@ -494,7 +582,25 @@ if [[ "${DEER_FLOW_TEST_CASE:-}" == "origin-main-clean" ]]; then
 fi
 
 if [[ "${DEER_FLOW_TEST_CASE:-}" == "fetch-pull-dev" ]]; then
-  test_start_fetches_before_pull_and_runs_make_dev
+  test_start_fetches_before_pull_and_runs_make_dev_daemon
+  printf 'PASS: scripts/tests/test-wsl-launcher-runtime.sh [%s]\n' "$DEER_FLOW_TEST_CASE"
+  exit 0
+fi
+
+if [[ "${DEER_FLOW_TEST_CASE:-}" == "uv-no-sync" ]]; then
+  test_start_runs_make_dev_daemon_with_uv_no_sync
+  printf 'PASS: scripts/tests/test-wsl-launcher-runtime.sh [%s]\n' "$DEER_FLOW_TEST_CASE"
+  exit 0
+fi
+
+if [[ "${DEER_FLOW_TEST_CASE:-}" == "nginx-wrapper" ]]; then
+  test_start_prepares_runtime_wrappers_for_daemon_start
+  printf 'PASS: scripts/tests/test-wsl-launcher-runtime.sh [%s]\n' "$DEER_FLOW_TEST_CASE"
+  exit 0
+fi
+
+if [[ "${DEER_FLOW_TEST_CASE:-}" == "openai-key" ]]; then
+  test_start_requires_openai_api_key_env
   printf 'PASS: scripts/tests/test-wsl-launcher-runtime.sh [%s]\n' "$DEER_FLOW_TEST_CASE"
   exit 0
 fi
@@ -541,7 +647,10 @@ test_bootstrap_hands_off_to_launcher_start_flow
 test_launcher_rejects_mnt_paths
 test_launcher_checkout_execution_rejects_mnt_path
 test_start_requires_official_origin_main_and_clean_tree
-test_start_fetches_before_pull_and_runs_make_dev
+test_start_fetches_before_pull_and_runs_make_dev_daemon
+test_start_runs_make_dev_daemon_with_uv_no_sync
+test_start_prepares_runtime_wrappers_for_daemon_start
+test_start_requires_openai_api_key_env
 test_start_checks_config_and_dependencies_after_pull
 test_external_data_root_must_live_outside_launcher_and_runtime
 test_relative_memory_path_resolves_via_deer_flow_home

@@ -143,13 +143,106 @@ deerflow_update_runtime_repo() {
   popd >/dev/null
 }
 
+deerflow_prepare_nginx_wrapper() {
+  local runtime_repo data_root wrapper_dir wrapper_path real_nginx_bin error_log_path
+  runtime_repo="$(deerflow_runtime_repo)"
+  data_root="$(deerflow_data_root)"
+  real_nginx_bin="${DEERFLOW_NGINX_BIN:-$(command -v nginx || true)}"
+
+  if [[ -z "$real_nginx_bin" ]]; then
+    echo "[ERR ] nginx is not installed in WSL. Install it first (for example: sudo apt install nginx)." >&2
+    return 1
+  fi
+
+  wrapper_dir="$data_root/launcher-bin"
+  wrapper_path="$wrapper_dir/nginx"
+  error_log_path="$runtime_repo/logs/nginx-error.log"
+
+  mkdir -p "$wrapper_dir" "$runtime_repo/logs"
+
+  cat > "$wrapper_path" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+real_nginx_bin="${DEERFLOW_NGINX_BIN:?DEERFLOW_NGINX_BIN is required}"
+error_log_path="${DEERFLOW_NGINX_ERROR_LOG:?DEERFLOW_NGINX_ERROR_LOG is required}"
+combined_g="error_log ${error_log_path} notice;"
+args=()
+
+while (($#)); do
+  case "$1" in
+    -g)
+      shift
+      if (($# == 0)); then
+        echo "nginx wrapper: missing value for -g" >&2
+        exit 1
+      fi
+      combined_g+=" $1"
+      ;;
+    *)
+      args+=("$1")
+      ;;
+  esac
+  shift
+done
+
+exec "$real_nginx_bin" -g "$combined_g" "${args[@]}"
+EOF
+  chmod +x "$wrapper_path"
+
+  export DEERFLOW_NGINX_BIN="$real_nginx_bin"
+  export DEERFLOW_NGINX_ERROR_LOG="$error_log_path"
+  export PATH="$wrapper_dir:$PATH"
+}
+
+deerflow_prepare_pnpm_wrapper() {
+  local runtime_repo data_root wrapper_dir wrapper_path real_pnpm_bin
+  runtime_repo="$(deerflow_runtime_repo)"
+  data_root="$(deerflow_data_root)"
+  real_pnpm_bin="${DEERFLOW_REAL_PNPM_BIN:-$(command -v pnpm || true)}"
+
+  if [[ -z "$real_pnpm_bin" ]]; then
+    echo "[ERR ] pnpm is not installed in WSL. Install it first." >&2
+    return 1
+  fi
+
+  wrapper_dir="$data_root/launcher-bin"
+  wrapper_path="$wrapper_dir/pnpm"
+
+  mkdir -p "$wrapper_dir"
+
+  cat > "$wrapper_path" <<'EOF'
+#!/usr/bin/env bash
+set -euo pipefail
+
+real_pnpm_bin="${DEERFLOW_REAL_PNPM_BIN:?DEERFLOW_REAL_PNPM_BIN is required}"
+
+if [[ "${1:-}" == "run" && "${2:-}" == "dev" ]]; then
+  shift 2
+  exec setsid ./node_modules/.bin/next dev --turbo "$@"
+fi
+
+exec "$real_pnpm_bin" "$@"
+EOF
+  chmod +x "$wrapper_path"
+
+  export DEERFLOW_REAL_PNPM_BIN="$real_pnpm_bin"
+  export PATH="$wrapper_dir:$PATH"
+}
+
+deerflow_prepare_runtime_wrappers() {
+  deerflow_prepare_nginx_wrapper
+  deerflow_prepare_pnpm_wrapper
+}
+
 deerflow_run_make_dev() {
   local runtime_repo data_root
   runtime_repo="$(deerflow_runtime_repo)"
   data_root="$(deerflow_data_root)"
   pushd "$runtime_repo" >/dev/null
   echo "DEER_FLOW_HOME=$data_root"
-  DEER_FLOW_HOME="$data_root" make dev
+  deerflow_prepare_runtime_wrappers
+  DEER_FLOW_HOME="$data_root" UV_NO_SYNC="${UV_NO_SYNC:-1}" make dev-daemon
   popd >/dev/null
 }
 
@@ -204,6 +297,13 @@ deerflow_require_runtime_dependencies() {
   fi
   if [[ ! -d "$runtime_repo/frontend/node_modules" ]]; then
     echo "[ERR ] Frontend dependencies missing. Run 'cd frontend && pnpm install'." >&2
+    return 1
+  fi
+}
+
+deerflow_require_openai_api_key() {
+  if [[ -z "${OPENAI_API_KEY:-}" ]]; then
+    echo "[ERR ] OPENAI_API_KEY is required for the configured GPT-5.4 runtime." >&2
     return 1
   fi
 }

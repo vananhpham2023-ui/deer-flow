@@ -10,6 +10,7 @@ Describe 'Windows WSL launcher shims' {
 
     $content | Should Match 'deer-flow-launcher'
     $content | Should Match 'start-wsl-launcher\.sh'
+    $content | Should Match 'bash -ic'
     $content | Should Not Match 'wslpath -a "%REPO_ROOT%'
     $content | Should Not Match 'bootstrap-wsl-runtime\.sh'
   }
@@ -36,5 +37,12 @@ Describe 'Windows WSL launcher shims' {
 
     $content | Should Match 'launcher'
     $content | Should Match 'install'
+  }
+
+  It 'start-windows.bat waits for localhost:2026 and opens the browser' {
+    $content = Get-Content -LiteralPath $startBat -Raw
+
+    $content | Should Match 'localhost:2026'
+    $content | Should Match 'start "" "%APP_URL%"'
   }
 }
